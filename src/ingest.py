@@ -25,10 +25,36 @@ APPENDIX_HEADING = re.compile(r"^\s*(Appendix|APPENDIX|Supplementary.*)\s*$")
 
 # ---------- 1. Extract ----------
 
+def page_text(page: pymupdf.Page) -> str:
+    """Like page.get_text(), but writes superscripts as ^: 0.2³ -> 0.2^3.
+
+    Plain get_text() gives "0.23", which looks like a normal (wrong) number.
+    """
+    lines = []
+    for block in page.get_text("dict")["blocks"]:
+        for line in block.get("lines", []):  # picture blocks have no lines
+            text = ""
+            normal_size = max((span["size"] for span in line["spans"]), default=0)
+            was_superscript = False
+            for span in line["spans"]:  # a span = a run of text in one style
+                # PyMuPDF sometimes flags normal text, so also require a smaller font.
+                is_superscript = (
+                    span["flags"] & pymupdf.TEXT_FONT_SUPERSCRIPT
+                    and span["size"] < 0.85 * normal_size
+                )
+                # Mark only the start of a superscript, so "-0.52" stays in one piece.
+                if is_superscript and not was_superscript and text.strip():
+                    text = text.rstrip() + "^"
+                text += span["text"]
+                was_superscript = is_superscript
+            lines.append(text)
+    return "\n".join(lines)
+
+
 def extract_pages(pdf_path: Path) -> list[tuple[int, str]]:
     """Return (page_number, raw_text) for every page. Page numbers start at 1."""
     with pymupdf.open(pdf_path) as doc:
-        return [(i, page.get_text()) for i, page in enumerate(doc, start=1)]
+        return [(i, page_text(page)) for i, page in enumerate(doc, start=1)]
 
 
 # ---------- 2. Clean ----------

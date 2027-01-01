@@ -16,7 +16,7 @@ GOLDEN_SET = Path("eval/golden_set.json")
 
 
 def normalise(text: str) -> str:
-    return "".join(text.lower().split())
+    return "".join(text.lower().replace("^", "").split())
 
 
 def main() -> None:
