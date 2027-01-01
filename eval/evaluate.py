@@ -6,6 +6,7 @@ Add --details to see every missed question.
 
 import json
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -13,6 +14,7 @@ sys.path.append("src")  # lets this file import the modules in src/
 from hybrid_search import HybridSearch
 from keyword_search import KeywordSearch, load_chunks
 from meaning_search import MeaningSearch
+from rerank import RerankedSearch
 
 GOLDEN_SET = Path("eval/golden_set.json")
 TOP_K = 4
@@ -35,18 +37,24 @@ def all_parts_found(results: list[dict], question: dict) -> bool:
 
 
 def evaluate(searcher, questions: list[dict]) -> dict:
-    hits, reciprocal_ranks = [], []
+    hits, hits_at_8, reciprocal_ranks = [], [], []
     by_type = defaultdict(list)
     missed = []
     all_papers = []  # only for questions that need several papers
     all_parts = []   # only for questions that ask several things at once
 
+    searcher.search("warm-up", top_k=LOOK_DEEPER)  # the first search is always slower
+    seconds = 0
+
     for q in questions:
+        start = time.perf_counter()
         deep_results = searcher.search(q["question"], top_k=LOOK_DEEPER)
+        seconds += time.perf_counter() - start
         results = deep_results[:TOP_K]
         # Position (1, 2, 3...) of the first correct chunk, or None.
         rank = next((i for i, c in enumerate(results, 1) if is_correct(c, q)), None)
         hits.append(rank is not None)
+        hits_at_8.append(any(is_correct(c, q) for c in deep_results[:8]))
         reciprocal_ranks.append(1 / rank if rank else 0)
         by_type[q["type"]].append(rank is not None)
         if q["type"] == "multi_document":
@@ -61,8 +69,10 @@ def evaluate(searcher, questions: list[dict]) -> dict:
     return {
         "hit_rate": sum(hits) / len(hits),
         "mrr": sum(reciprocal_ranks) / len(reciprocal_ranks),
+        "hit_rate_at_8": sum(hits_at_8) / len(hits_at_8),
         "n_hits": sum(hits),
         "n": len(hits),
+        "ms_per_question": 1000 * seconds / len(questions),
         "by_type": by_type,
         "all_papers": all_papers,
         "all_parts": all_parts,
@@ -98,7 +108,11 @@ def compare(results: dict[str, dict]) -> None:
 
     row("", names)
     row(f"Hit rate @ {TOP_K}", [f"{r['hit_rate']:.1%}" for r in results.values()])
+    row("Hit rate @ 8", [f"{r['hit_rate_at_8']:.1%}" for r in results.values()])
     row(f"MRR @ {TOP_K}", [f"{r['mrr']:.3f}" for r in results.values()])
+    row("All papers found", [f"{sum(r['all_papers'])}/{len(r['all_papers'])}" for r in results.values()])
+    row("All parts found", [f"{sum(r['all_parts'])}/{len(r['all_parts'])}" for r in results.values()])
+    row("Time per question", [f"{r['ms_per_question']:.0f} ms" for r in results.values()])
     for qtype in sorted(results[names[0]]["by_type"]):
         cells = [r["by_type"][qtype] for r in results.values()]
         row("  " + qtype, [f"{sum(c)}/{len(c)}" for c in cells])
@@ -118,10 +132,12 @@ def main() -> None:
 
     keyword = KeywordSearch(chunks)
     meaning = MeaningSearch(chunks)
+    hybrid = HybridSearch([keyword, meaning])
     searchers = {
         "Keyword": keyword,
         "Meaning": meaning,
-        "Hybrid": HybridSearch([keyword, meaning]),
+        "Hybrid": hybrid,
+        "Hybrid+rerank": RerankedSearch(hybrid),
     }
     results = {name: evaluate(s, questions) for name, s in searchers.items()}
 
