@@ -1,0 +1,4 @@
+# A copy of qwen3.5:4b that can read enough text for 8 chunks.
+# Create it once with:  ollama create rag-qwen -f Modelfile
+FROM qwen3.5:4b
+PARAMETER num_ctx 8192

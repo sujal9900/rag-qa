@@ -13,11 +13,11 @@ and the system says so when the papers don't contain the answer.
 - [x] Stage 4: meaning search (embeddings)
 - [x] Stage 5: hybrid search (chosen: hybrid, top 8 chunks)
 - [x] Stage 6: reranker (tested, not used)
-- [ ] Stage 7: answers with citations
+- [x] Stage 7: answers with citations (local 4B model)
 - [ ] Stage 8: API (FastAPI)
 - [ ] Stage 9: web interface
 
-## Results
+## Search results
 
 Share of the 48 answerable test questions where a correct page (right paper and
 right page) is among the top 4 or top 8 chunks. Time measured on a laptop CPU.
@@ -43,6 +43,39 @@ right page) is among the top 4 or top 8 chunks. Time measured on a laptop CPU.
 - Settings were chosen on the same questions used to report the scores.
 - A hit means a correct page was found, not that every part of the answer was.
 
+## Answer results
+
+Model: `qwen3.5:4b`, running locally with Ollama on a laptop with 6 GB of VRAM.
+It is shown the top 8 chunks from hybrid search.
+
+| Automatic check | Result |
+|---|---|
+| Trap questions refused | 5/5 |
+| Real questions answered | 45/48 |
+| Answers citing a correct page | 44/45 |
+| Key facts all present (24 questions with clear facts) | 19/24 |
+| Citations to excerpts that don't exist | 0 |
+| Average time per question | 2.3 s |
+
+Each answer was also read and compared with the papers (AI-assisted grading):
+
+| Grade | Real questions |
+|---|---|
+| Fully correct | 38/48 (79%) |
+| Main point right, but with a false detail | 4 |
+| Wrong | 3 |
+| Refused although the papers have the answer | 3 |
+
+How made-up answers are limited:
+
+- The model cites excerpt numbers; the code looks up the real paper and page.
+- The code warns about any number in an answer that is not in the cited text.
+  In this test it raised 4 warnings, and 3 of them were real mistakes.
+
+Known weaknesses: picking the wrong table when a page holds several, and
+questions whose answer is in an equation. The prompt was improved once using
+these same questions, so the scores may be slightly optimistic.
+
 ## Papers used
 
 PDFs are not included in this repository. Download them and place them in
@@ -67,3 +100,14 @@ python eval/check_golden_set.py
 python src/ingest.py
 python eval/evaluate.py
 ```
+
+To get written answers, install [Ollama](https://ollama.com/download), then:
+
+```bash
+ollama pull qwen3.5:4b
+ollama create rag-qwen -f Modelfile
+python src/answer.py "What is the main limitation of GHS?"
+python eval/evaluate_answers.py
+```
+
+To use a different LLM, copy `.env.example` to `.env` and edit it.
