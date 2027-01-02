@@ -1,8 +1,19 @@
 # Research-paper question answering (hybrid RAG)
 
-Ask questions about a set of research papers on invariance and equivariance
-in neural networks. Answers come only from the papers, with page citations,
-and the system says so when the papers don't contain the answer.
+Ask questions about five research papers on invariance in neural networks.
+Answers come only from the papers, and every citation opens the passage behind
+it. When the papers don't contain the answer, the system says so.
+
+![A question on the left with its cited answer, and the matching passage from the paper highlighted on the right](docs/screenshot.png)
+
+**How it works:** PDFs are split into page-tagged chunks. Keyword search (BM25)
+and meaning search (embeddings) are merged with Reciprocal Rank Fusion, and the
+best 8 chunks go to a local LLM. The code then checks the citations and numbers
+in the answer. FastAPI serves it all to a plain HTML and JavaScript page.
+
+**Main results:** the right page is in the top 8 chunks for 46 of 48 questions,
+and all 5 trap questions are refused. Answers are reliable for facts but weaker
+for explanations asked in everyday words. Details are below.
 
 ## Status
 
