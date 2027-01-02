@@ -14,7 +14,7 @@ and the system says so when the papers don't contain the answer.
 - [x] Stage 5: hybrid search (chosen: hybrid, top 8 chunks)
 - [x] Stage 6: reranker (tested, not used)
 - [x] Stage 7: answers with citations (local 4B model)
-- [ ] Stage 8: API (FastAPI)
+- [x] Stage 8: API (FastAPI)
 - [ ] Stage 9: web interface
 
 ## Search results
@@ -127,6 +127,18 @@ ollama pull qwen3.5:4b
 ollama create rag-qwen -f Modelfile
 python src/answer.py "What is the main limitation of GHS?"
 python eval/evaluate_answers.py
+```
+
+To start the web API, then open the test page at http://127.0.0.1:8000/docs:
+
+```bash
+python -m uvicorn api:app --app-dir src
+```
+
+To run the API tests (no models or LLM needed):
+
+```bash
+python -m pytest
 ```
 
 To use a different LLM, copy `.env.example` to `.env` and edit it.
