@@ -34,6 +34,10 @@ right page) is among the top 4 or top 8 chunks. Time measured on a laptop CPU.
 - Keyword and meaning search miss different questions, so combining them helps.
 - The reranker was about 50 times slower and no more accurate on these papers,
   so it is not used.
+- Letting the LLM rewrite questions into technical terms before searching did
+  not help: the right page was in the top 8 for 50 of 54 questions, against 51
+  without it. The small model often added methods nobody asked about. The
+  experiment is in `eval/evaluate_rewrite.py`; it is not used.
 - Passing 8 chunks instead of 4 helped more than any change of search method.
 
 ### Limits
