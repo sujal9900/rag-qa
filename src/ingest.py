@@ -102,20 +102,23 @@ def chunk_words(words: list[str]) -> list[list[str]]:
     return chunks
 
 
-def build_chunks(pdf_path: Path) -> list[dict]:
-    pages = drop_references(extract_pages(pdf_path))
+def pages_to_chunks(pages: list[tuple[int, str]], source: str, min_words: int = MIN_WORDS) -> list[dict]:
     chunks = []
     for page_number, raw in pages:
         words = clean_text(raw).split()
-        if len(words) < MIN_WORDS:
+        if len(words) < min_words:
             continue  # empty or near-empty page (e.g. only a figure)
         for piece in chunk_words(words):
             chunks.append({
-                "source": pdf_path.name,
+                "source": source,
                 "page": page_number,
                 "text": " ".join(piece),
             })
     return chunks
+
+
+def build_chunks(pdf_path: Path) -> list[dict]:
+    return pages_to_chunks(drop_references(extract_pages(pdf_path)), pdf_path.name)
 
 
 # ---------- 4. Save ----------

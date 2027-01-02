@@ -26,10 +26,11 @@ def fingerprint(texts: list[str]) -> str:
 
 
 class MeaningSearch:
-    def __init__(self, chunks: list[dict]):
+    def __init__(self, chunks: list[dict], model=None, vectors: np.ndarray | None = None):
+        """Pass model and vectors when you already have them (documents.py does)."""
         self.chunks = chunks
-        self.model = SentenceTransformer(MODEL_NAME)
-        self.vectors = self._load_or_build([c["text"] for c in chunks])
+        self.model = model or SentenceTransformer(MODEL_NAME)
+        self.vectors = vectors if vectors is not None else self._load_or_build([c["text"] for c in chunks])
 
     def _load_or_build(self, texts: list[str]) -> np.ndarray:
         """Use the saved vectors if they still match the chunks, otherwise make new ones."""

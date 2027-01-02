@@ -24,12 +24,18 @@ REASONING = os.getenv("LLM_REASONING", "none")  # "none" = answer directly, with
 TOP_K = 8
 REFUSAL = "NOT_IN_PAPERS"
 
-SYSTEM_PROMPT = f"""You answer questions about research papers using ONLY the numbered excerpts you are given.
+PAPERS = ("research papers", "paper")  # how the prompt describes the five papers
+DOCUMENTS = ("documents", "document")  # ...and documents that the user uploaded
+
+
+def system_prompt(about: tuple[str, str]) -> str:
+    many, one = about
+    return f"""You answer questions about {many} using ONLY the numbered excerpts you are given.
 
 Rules:
 1. After every fact, cite the excerpt it came from, like [S2] or [S1][S5]. \
-Every sentence needs a citation. Other bracketed numbers, like [58], are the papers' own references: never copy them.
-2. Each excerpt says which paper it is from. If the question is about one paper or method, \
+Every sentence needs a citation. Other bracketed numbers, like [58], are the {one}s' own references: never copy them.
+2. Each excerpt says which {one} it is from. If the question is about one {one} or method, \
 do not answer with facts that belong to a different one.
 3. Before using a number from a table, check that it belongs to the right dataset, model and method. \
 Copy numbers exactly. "^" marks a superscript, so 0.2^3 means 0.2 cubed.
@@ -39,6 +45,9 @@ Do not explain why. Do not guess, do not use outside knowledge, and do not spell
 an abbreviation unless the excerpts do.
 
 Keep the answer short: one to four sentences."""
+
+
+SYSTEM_PROMPT = system_prompt(PAPERS)
 
 
 @dataclass
@@ -51,9 +60,9 @@ class Answer:
     unsupported_numbers: list[str]  # numbers in the answer that no cited chunk contains
 
 
-def build_prompt(question: str, chunks: list[dict]) -> str:
+def build_prompt(question: str, chunks: list[dict], one: str = "paper") -> str:
     excerpts = [
-        f"[S{number}] (paper: {c['source']}, page {c['page']})\n{c['text']}"
+        f"[S{number}] ({one}: {c['source']}, page {c['page']})\n{c['text']}"
         for number, c in enumerate(chunks, start=1)
     ]
     return "Excerpts:\n\n" + "\n\n".join(excerpts) + f"\n\nQuestion: {question}"
@@ -86,16 +95,19 @@ def read_citations(text: str) -> list[int]:
 class QASystem:
     def __init__(self):
         chunks = load_chunks()
-        self.search = HybridSearch([KeywordSearch(chunks), MeaningSearch(chunks)])
+        meaning = MeaningSearch(chunks)
+        self.embedding_model = meaning.model  # shared with documents.py, so it is loaded only once
+        self.search = HybridSearch([KeywordSearch(chunks), meaning])
         self.llm = OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=300)
 
-    def ask(self, question: str) -> Answer:
-        chunks = self.search.search(question, top_k=TOP_K)
+    def ask(self, question: str, search=None, about: tuple[str, str] = PAPERS) -> Answer:
+        """Searches the five papers, unless another search is given."""
+        chunks = (search or self.search).search(question, top_k=TOP_K)
         response = self.llm.chat.completions.create(
             model=MODEL,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_prompt(question, chunks)},
+                {"role": "system", "content": system_prompt(about)},
+                {"role": "user", "content": build_prompt(question, chunks, about[1])},
             ],
             temperature=0,  # as repeatable as possible, which makes testing fair
             max_tokens=1500,

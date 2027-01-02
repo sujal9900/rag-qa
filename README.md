@@ -11,6 +11,9 @@ and meaning search (embeddings) are merged with Reciprocal Rank Fusion, and the
 best 8 chunks go to a local LLM. The code then checks the citations and numbers
 in the answer. FastAPI serves it all to a plain HTML and JavaScript page.
 
+**Your own PDFs:** the "Your documents" tab answers questions about PDFs you add.
+They are kept apart from the five papers, so the results below don't change.
+
 **Main results:** the right page is in the top 8 chunks for 46 of 48 questions,
 and all 5 trap questions are refused. Answers are reliable for facts but weaker
 for explanations asked in everyday words. Details are below.
@@ -27,6 +30,7 @@ for explanations asked in everyday words. Details are below.
 - [x] Stage 7: answers with citations (local 4B model)
 - [x] Stage 8: API (FastAPI)
 - [x] Stage 9: web interface
+- [x] Extra: upload your own PDFs (not scans; English works best)
 
 ## Search results
 
@@ -105,6 +109,16 @@ were written afterwards and run once, with nothing changed for them.
 
 So the system is reliable for looking up facts, but weak at explanations asked
 in everyday words. The 79% above is too optimistic for that kind of question.
+
+## Your own documents
+
+The scores above are for the five papers only. Uploaded documents use the same
+search and the same checks, but their accuracy has not been measured.
+
+- Up to 30 MB and 300 pages per PDF. Scanned pages can't be read.
+- Only the extracted text is stored, in `uploads/`, which Git ignores.
+- With the default local LLM, nothing leaves your computer. With a cloud LLM,
+  the excerpts used for each answer are sent to that provider.
 
 ## Papers used
 

@@ -12,7 +12,7 @@ from openai import APIConnectionError
 
 sys.path.append("src")
 from answer import Answer
-from api import REFUSAL_MESSAGE, app, get_system
+from api import REFUSAL_MESSAGE, app, get_library, get_system
 
 CHUNKS = [
     {"source": "a.pdf", "page": 3, "text": "The head has 666,408 parameters."},
@@ -26,7 +26,7 @@ class FakeSystem:
     def __init__(self, result):
         self.result = result
 
-    def ask(self, question):
+    def ask(self, question, search=None, about=None):
         if isinstance(self.result, Exception):
             raise self.result
         return self.result
@@ -42,6 +42,7 @@ def ask():
     """Use as ask(result_of_the_fake_system, question)."""
     def send(result, question="How many parameters?"):
         app.dependency_overrides[get_system] = lambda: FakeSystem(result)
+        app.dependency_overrides[get_library] = lambda: None  # not used by these tests
         return TestClient(app).post("/ask", json={"question": question})
 
     yield send

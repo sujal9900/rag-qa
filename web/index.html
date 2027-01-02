@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ask the invariance papers</title>
+<title>Ask, then check the source</title>
 <style>
 :root {
   --mist: #e6edef;
@@ -27,6 +27,12 @@ h1 { font: 400 40px/1.15 var(--serif); margin: 0 0 10px; text-wrap: balance; }
 h2 { font: 600 17px/1.4 var(--sans); margin: 0 0 8px; }
 p { margin: 0 0 14px; }
 .intro { color: var(--soft); max-width: 52ch; margin-bottom: 28px; }
+
+.tabs { display: flex; gap: 28px; margin: 22px 0 18px; }
+.tabs button { background: none; border: 0; border-bottom: 4px solid transparent; padding: 4px 0; color: var(--soft); font-weight: 600; }
+.tabs button:hover { color: var(--teal); }
+.tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--marker); }
+.tabs button:disabled { cursor: default; }
 
 form { border-bottom: 2px solid var(--ink); display: flex; align-items: flex-end; gap: 12px; padding-bottom: 10px; }
 form:focus-within { border-color: var(--teal); }
@@ -64,6 +70,12 @@ textarea:focus-visible { outline: 0; }
   max-height: calc(100vh - 64px); overflow-y: auto; border-top: 6px solid var(--ink);
 }
 .sheet > h2 { padding-top: 34px; }
+.sheet.drop { outline: 4px dashed var(--teal); outline-offset: -12px; }
+.link { background: none; border: 0; padding: 0; color: var(--teal); font: 15px/1.5 var(--sans); text-decoration: underline; text-underline-offset: 3px; }
+.link:hover { color: var(--ink); }
+.sheet li.doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: baseline; overflow-wrap: anywhere; }
+.sheet .add { margin: 20px 0 4px; }
+.sheet .note { font-size: 16px; line-height: 1.5; margin: 18px 0 0; }
 .sheet h2 { font: 400 24px/1.3 var(--serif); margin-bottom: 4px; }
 .sheet header { position: sticky; top: 0; background: var(--sheet); padding: 34px 0 12px; border-bottom: 1px solid var(--line); }
 .sheet header p { margin: 0; }
@@ -86,8 +98,12 @@ sup { line-height: 0; }
 <body>
 <main>
   <section>
-    <h1>Ask the invariance papers</h1>
-    <p class="intro">Answers come only from five research papers on making neural networks ignore shifts, rotations and point order. Select a citation to read the passage behind it.</p>
+    <h1>Ask, then check the source</h1>
+    <div class="tabs" role="group" aria-label="What to search">
+      <button type="button" data-collection="papers" aria-pressed="true">Five papers</button>
+      <button type="button" data-collection="documents" aria-pressed="false">Your documents</button>
+    </div>
+    <p class="intro" id="intro"></p>
 
     <form id="form">
       <textarea id="question" rows="1" maxlength="500" aria-label="Your question" placeholder="Type a question" autofocus></textarea>
@@ -105,6 +121,7 @@ sup { line-height: 0; }
     <div id="result" aria-live="polite"></div>
   </section>
 
+  <input type="file" id="files" accept="application/pdf,.pdf" multiple hidden>
   <aside class="sheet" id="sheet" tabindex="-1" aria-label="Evidence"></aside>
 </main>
 
@@ -143,9 +160,101 @@ function tidy(text) {
 
 // ---------- Right side: the evidence ----------
 
-function showPaperList() {
-  const items = Object.values(PAPERS).map(([title, authors, short]) => el("li", {}, title, el("span", {}, `${authors} (${short})`)));
-  $("sheet").replaceChildren(el("h2", {}, "The five papers"), el("ul", {}, ...items));
+const INTRO = {
+  papers: "Answers come only from five research papers on making neural networks ignore shifts, rotations and point order. Select a citation to read the passage behind it.",
+  documents: "Answers come only from the PDFs you add. They are read and stored on the computer running this page. Select a citation to read the passage behind it.",
+};
+let collection = "papers";
+let documents = [];
+
+function showList(problem = "") {
+  if (collection === "papers") {
+    const items = Object.values(PAPERS).map(([title, authors, short]) => el("li", {}, title, el("span", {}, `${authors} (${short})`)));
+    $("sheet").replaceChildren(el("h2", {}, "The five papers"), el("ul", {}, ...items));
+    return;
+  }
+  const items = documents.map((d) => {
+    const remove = el("button", { type: "button", className: "link" }, "Remove");
+    remove.setAttribute("aria-label", "Remove " + d.name);
+    remove.onclick = () => {
+      if (remove.textContent === "Remove") { remove.textContent = "Remove for good?"; return; }  // ask once more
+      removeDocument(d);
+    };
+    const pages = `${d.pages} ${d.pages === 1 ? "page" : "pages"}`;
+    const unread = d.pages_without_text ? `, ${d.pages_without_text} without readable text` : "";
+    return el("li", { className: "doc" }, d.name, remove, el("span", {}, pages + unread));
+  });
+  const add = el("button", { type: "button", className: "ask add" }, "Add PDFs");
+  add.onclick = () => $("files").click();
+  $("sheet").replaceChildren(
+    el("h2", {}, "Your documents"),
+    el("p", { className: "meta" }, documents.length ? "Questions search all of these together." : "Nothing here yet. Add a PDF, or drop one on this panel."),
+    add,
+    ...(problem ? [el("p", { className: "note" }, problem)] : []),
+    el("ul", {}, ...items));
+}
+
+// Calls the API and returns its JSON. Throws an Error with a message the reader can act on.
+async function call(url, options) {
+  let response;
+  try { response = await fetch(url, options); }
+  catch { throw new Error("The server did not answer. Check that it is still running in your terminal, then try again."); }
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  throw new Error(typeof data.detail === "string" ? data.detail
+    : response.status === 422 ? "That question was not accepted. Use 3 to 500 characters."
+    : "Something went wrong on the server. The terminal shows the details.");
+}
+
+async function loadDocuments() {
+  documents = await call("/documents");
+}
+
+let busy = false;  // true while asking, adding or removing
+function setBusy(value) {
+  busy = value;
+  $("ask").disabled = value;
+  document.querySelectorAll(".tabs button").forEach((b) => { b.disabled = value; });
+}
+
+async function addFiles(files) {
+  if (busy || !files.length) return;
+  setBusy(true);
+  $("result").replaceChildren();
+  const problems = [];
+  for (const file of files) {
+    $("sheet").replaceChildren(el("h2", {}, "Adding " + file.name), el("p", { className: "meta", role: "status" }, "Reading the text and preparing it for search. A long document can take a minute or more."));
+    const form = new FormData();
+    form.append("file", file);
+    try { await call("/documents", { method: "POST", body: form }); }
+    catch (error) { problems.push(`${file.name}: ${error.message}`); }
+  }
+  await loadDocuments().catch((error) => problems.push(error.message));
+  setBusy(false);
+  showList(problems.join(" "));
+}
+
+async function removeDocument(d) {
+  if (busy) return;
+  setBusy(true);
+  let problem = "";
+  try { await call("/documents/" + d.id, { method: "DELETE" }); } catch (error) { problem = error.message; }
+  await loadDocuments().catch((error) => { problem = error.message; });
+  setBusy(false);
+  $("result").replaceChildren();  // an old answer may cite the document that is now gone
+  showList(problem);
+}
+
+async function choose(name) {
+  collection = name;
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.collection === name));
+  $("intro").textContent = INTRO[name];
+  $("examples").hidden = name !== "papers";
+  $("result").replaceChildren();
+  let problem = "";
+  if (name === "documents") await loadDocuments().catch((error) => { problem = error.message; });
+  showList(problem);
 }
 
 const keyWords = (text) => new Set(text.toLowerCase().replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)?|[a-z]{4,}/g) || []);
@@ -163,12 +272,24 @@ function closestSentence(passage, claim) {
   return best;
 }
 
+// "GHS" for a known paper, otherwise the start of the file name
+function shortName(file) {
+  if (PAPERS[file]) return PAPERS[file][2];
+  const name = file.replace(/\.pdf$/i, "");
+  return name.length > 22 ? name.slice(0, 20).trim() + "…" : name;
+}
+
 function showPassage(source, answer, button) {
   document.querySelectorAll(".cite").forEach((c) => c.setAttribute("aria-pressed", c.dataset.n === String(source.number)));
-  const [title, authors] = PAPERS[source.paper] || [source.paper, ""];
+  const [title, authors] = (collection === "papers" && PAPERS[source.paper]) || [source.paper, ""];
   const claim = answer.split(/(?<=[.!?\]])\s+(?=[A-Z(])/).filter((s) => new RegExp(`S${source.number}\\b`).test(s))
     .join(" ").replace(/\[S[^\]]*\]/g, "");
   const match = closestSentence(source.text, claim);
+  const back = el("button", { type: "button", className: "link" }, collection === "papers" ? "Show the five papers" : "Show your documents");
+  back.onclick = () => {
+    document.querySelectorAll(".cite").forEach((c) => c.setAttribute("aria-pressed", "false"));
+    showList();
+  };
   const passage = el("p", { className: "passage" });
   if (match) {
     const at = source.text.indexOf(match);
@@ -179,7 +300,7 @@ function showPassage(source, answer, button) {
   }
   $("sheet").replaceChildren(
     el("header", {}, el("h2", {}, title),
-      el("p", { className: "meta" }, `${authors ? authors + ", " : ""}PDF page ${source.page}`)),
+      el("p", { className: "meta" }, `${authors ? authors + ", " : ""}PDF page ${source.page}`), back),
     passage,
     el("p", { className: "meta", style: "margin: 20px 0 0" }, match
       ? "The closest match to the answer is highlighted. Equations and tables can look garbled, because this is the text taken from the PDF."
@@ -199,8 +320,8 @@ function showAnswer(reply) {
   if (reply.refused) {
     $("result").replaceChildren(
       el("p", { className: "answer" }, reply.answer),
-      el("p", { className: "meta" }, "If you think it should be there, try naming the method or using a term from the paper."));
-    showPaperList();
+      el("p", { className: "meta" }, "If you think it should be there, try using a word or name that appears in the text."));
+    showList();
     return;
   }
   const text = tidy(reply.answer);
@@ -211,7 +332,7 @@ function showAnswer(reply) {
     for (const n of part.match(/\d+/g).map(Number)) {
       const source = byNumber.get(n);
       if (!source) continue;  // a made-up citation: the API already sends a warning about it
-      const button = el("button", { type: "button", className: "cite", title: `${source.paper}, page ${source.page}` }, `${(PAPERS[source.paper] || [])[2] || source.paper} p. ${source.page}`);
+      const button = el("button", { type: "button", className: "cite", title: `${source.paper}, page ${source.page}` }, `${shortName(source.paper)} p. ${source.page}`);
       button.dataset.n = n;
       button.onclick = () => showPassage(source, text, button);
       line.append(button);
@@ -220,33 +341,30 @@ function showAnswer(reply) {
   $("result").replaceChildren(line,
     ...reply.warnings.map((w) => el("p", { className: "note" }, "Check this answer. " + w)),
     el("p", { className: "meta" }, `Answered in ${reply.seconds.toFixed(1)} seconds`));
-  if (reply.sources.length) showPassage(reply.sources[0], text); else showPaperList();
+  if (reply.sources.length) showPassage(reply.sources[0], text); else showList();
 }
 
 function showProblem(message) {
   $("result").replaceChildren(el("p", { className: "note" }, message));
-  showPaperList();
+  showList();
 }
 
 async function ask(question) {
   if (question.length < 3) return showProblem("Type a question of at least 3 characters.");
   $("examples").hidden = true;
-  $("ask").disabled = true;
+  setBusy(true);
   $("ask").textContent = "Asking";
-  $("result").replaceChildren(el("p", { className: "meta" }, "Searching the papers and writing an answer. This usually takes a few seconds."));
+  $("result").replaceChildren(el("p", { className: "meta" }, `Searching ${collection === "papers" ? "the papers" : "your documents"} and writing an answer. This usually takes a few seconds.`));
   try {
-    const response = await fetch("/ask", {
+    showAnswer(await call("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
-    });
-    const data = await response.json();
-    if (response.ok) showAnswer(data);
-    else showProblem(typeof data.detail === "string" ? data.detail : "That question was not accepted. Use 3 to 500 characters.");
-  } catch {
-    showProblem("The server did not answer. Check that it is still running in your terminal, then ask again.");
+      body: JSON.stringify({ question, collection }),
+    }));
+  } catch (error) {
+    showProblem(error.message);
   } finally {
-    $("ask").disabled = false;
+    setBusy(false);
     $("ask").textContent = "Ask";
   }
 }
@@ -255,7 +373,7 @@ const box = $("question");
 const fitBox = () => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
 box.addEventListener("input", fitBox);
 box.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!$("ask").disabled) $("form").requestSubmit(); }
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!busy) $("form").requestSubmit(); }
 });
 $("form").addEventListener("submit", (event) => { event.preventDefault(); ask(box.value.trim()); });
 $("examples").addEventListener("click", (event) => {
@@ -264,7 +382,18 @@ $("examples").addEventListener("click", (event) => {
   fitBox();
   ask(box.value);
 });
-showPaperList();
+$("files").addEventListener("change", (event) => { addFiles([...event.target.files]); event.target.value = ""; });
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => choose(b.dataset.collection)));
+
+// Dropping a file: anywhere else on the page, stop the browser from opening it instead.
+for (const type of ["dragover", "drop"]) addEventListener(type, (event) => event.preventDefault());
+$("sheet").addEventListener("dragover", () => { if (collection === "documents" && !busy) $("sheet").classList.add("drop"); });
+$("sheet").addEventListener("dragleave", () => $("sheet").classList.remove("drop"));
+$("sheet").addEventListener("drop", (event) => {
+  $("sheet").classList.remove("drop");
+  if (collection === "documents") addFiles([...event.dataTransfer.files]);
+});
+choose("papers");
 </script>
 </body>
 </html>
