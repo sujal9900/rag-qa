@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the invariance papers</title>
+<style>
+:root {
+  --mist: #e6edef;
+  --sheet: #ffffff;
+  --ink: #12303b;
+  --soft: #4b6570;
+  --line: #b9c9ce;
+  --teal: #00607a;
+  --marker: #ffe566;
+  --alert: #9a3412;
+  --serif: Cambria, Charter, "Iowan Old Style", Georgia, serif;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mist); color: var(--ink); font: 17px/1.6 var(--sans); }
+main {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px;
+  max-width: 1180px; margin: 0 auto; padding: 56px 32px 80px; align-items: start;
+}
+h1 { font: 400 40px/1.15 var(--serif); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 600 17px/1.4 var(--sans); margin: 0 0 8px; }
+p { margin: 0 0 14px; }
+.intro { color: var(--soft); max-width: 52ch; margin-bottom: 28px; }
+
+form { border-bottom: 2px solid var(--ink); display: flex; align-items: flex-end; gap: 12px; padding-bottom: 10px; }
+form:focus-within { border-color: var(--teal); }
+textarea {
+  flex: 1; min-width: 0; border: 0; background: none; color: inherit; resize: none; outline: 0;
+  font: 20px/1.45 var(--sans); padding: 4px 0; max-height: 220px;
+}
+textarea::placeholder { color: var(--soft); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.ask { background: var(--ink); color: #fff; border: 0; border-radius: 4px; padding: 9px 22px; font-weight: 600; }
+.ask:hover { background: var(--teal); }
+.ask:disabled { background: var(--soft); cursor: default; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+textarea:focus-visible { outline: 0; }
+
+.examples { margin-top: 28px; }
+.examples button {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  border-bottom: 1px solid var(--line); padding: 11px 0;
+}
+.examples button:hover { color: var(--teal); text-decoration: underline; text-underline-offset: 4px; }
+
+#result { margin-top: 32px; }
+.answer { font-size: 20px; line-height: 1.6; max-width: 60ch; }
+.cite {
+  background: none; border: 0; border-bottom: 3px solid var(--marker); padding: 0 3px; margin: 0 1px;
+  font-size: 15px; font-weight: 600; color: var(--teal); line-height: 1.2; white-space: nowrap;
+}
+.cite:hover, .cite[aria-pressed="true"] { background: var(--marker); color: var(--ink); }
+.note { border-left: 4px solid var(--alert); padding: 2px 0 2px 14px; color: var(--alert); max-width: 58ch; }
+.meta { color: var(--soft); font-size: 15px; }
+
+.sheet {
+  position: sticky; top: 32px; background: var(--sheet); padding: 0 44px 44px;
+  max-height: calc(100vh - 64px); overflow-y: auto; border-top: 6px solid var(--ink);
+}
+.sheet > h2 { padding-top: 34px; }
+.sheet h2 { font: 400 24px/1.3 var(--serif); margin-bottom: 4px; }
+.sheet header { position: sticky; top: 0; background: var(--sheet); padding: 34px 0 12px; border-bottom: 1px solid var(--line); }
+.sheet header p { margin: 0; }
+.sheet .passage { font: 18px/1.65 var(--serif); margin: 22px 0 0; overflow-wrap: break-word; }
+.sheet ul { list-style: none; margin: 18px 0 0; padding: 0; }
+.sheet li { font: 18px/1.4 var(--serif); padding: 12px 0; border-top: 1px solid var(--line); }
+.sheet li span { display: block; font: 15px/1.5 var(--sans); color: var(--soft); }
+mark { background: var(--marker); color: inherit; padding: 1px 0; }
+sup { line-height: 0; }
+[hidden] { display: none !important; }
+
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 32px 20px 56px; }
+  h1 { font-size: 32px; }
+  .sheet header { position: static; }
+  .sheet { position: static; max-height: none; padding: 0 22px 32px; scroll-margin-top: 12px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Ask the invariance papers</h1>
+    <p class="intro">Answers come only from five research papers on making neural networks ignore shifts, rotations and point order. Select a citation to read the passage behind it.</p>
+
+    <form id="form">
+      <textarea id="question" rows="1" maxlength="500" aria-label="Your question" placeholder="Type a question" autofocus></textarea>
+      <button class="ask" id="ask">Ask</button>
+    </form>
+
+    <div class="examples" id="examples">
+      <h2>Try one of these</h2>
+      <button type="button">Why does moving a picture slightly change what the network predicts?</button>
+      <button type="button">How many parameters does the classification head need with max pooling versus PHP?</button>
+      <button type="button">What is the main limitation of GHS according to its authors?</button>
+      <button type="button">What accuracy does GHS achieve on ImageNet?</button>
+    </div>
+
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <aside class="sheet" id="sheet" tabindex="-1" aria-label="Evidence"></aside>
+</main>
+
+<script>
+// Full titles for the files in data/. A paper that isn't listed shows its file name instead.
+const PAPERS = {
+  "ghs_shift_invariant_cnn.pdf": ["Accurate Shift Invariant CNNs Using Gaussian-Hermite Moments", "Singh, Bosilj, Cielniak", "GHS"],
+  "aps_truly_shift_invariant_cnn.pdf": ["Truly Shift-Invariant Convolutional Neural Networks", "Chaman, Dokmanic", "APS"],
+  "php_polar_harmonic_pooling.pdf": ["Permutation-Invariant Polar Harmonic Pooling for Point-based Neural Networks", "Singh, Cielniak", "PHP"],
+  "bow_pooling_point_clouds.pdf": ["BoW Pooling: A Plug-and-Play Unit for Feature Aggregation of Point Clouds", "Zhang, Sun, Lian", "BoW"],
+  "ii_guaranteed_invariances.pdf": ["Deep Neural Networks with Efficient Guaranteed Invariances", "Rath, Condurache", "II"],
+};
+
+const $ = (id) => document.getElementById(id);
+
+// Builds an element. Text always goes in as text, never as HTML, so nothing
+// the LLM writes can run as code in the page.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+// "0.2^3" -> 0.2 with a raised 3
+function withSuperscripts(text) {
+  return text.split(/(\^[-−]?[\w.*◦]+)/).filter(Boolean)
+    .map((part) => /^\^./.test(part) ? el("sup", {}, part.slice(1)) : part);
+}
+
+// Small models sometimes write LaTeX or bold marks. Turn the common ones into plain text.
+function tidy(text) {
+  return text
+    .replace(/\\sqrt\{([^}]*)\}/g, "√($1)").replace(/\\times/g, "×").replace(/\\cdot/g, "·")
+    .replace(/\\[,;]/g, " ").replace(/\*\*|\$/g, "").replace(/\^\{([^}]*)\}/g, "^$1");
+}
+
+// ---------- Right side: the evidence ----------
+
+function showPaperList() {
+  const items = Object.values(PAPERS).map(([title, authors, short]) => el("li", {}, title, el("span", {}, `${authors} (${short})`)));
+  $("sheet").replaceChildren(el("h2", {}, "The five papers"), el("ul", {}, ...items));
+}
+
+const keyWords = (text) => new Set(text.toLowerCase().replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)?|[a-z]{4,}/g) || []);
+
+// Finds the sentence of the passage that shares the most words and numbers with the answer.
+function closestSentence(passage, claim) {
+  const wanted = keyWords(claim);
+  let best = null, bestScore = 3;  // needs at least 4 points, otherwise highlight nothing
+  for (const sentence of passage.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    let score = 0;
+    for (const word of keyWords(sentence)) if (wanted.has(word)) score += /\d/.test(word) ? 3 : 1;
+    score /= Math.max(1, sentence.length / 300);  // don't favour very long pieces
+    if (score > bestScore) { best = sentence; bestScore = score; }
+  }
+  return best;
+}
+
+function showPassage(source, answer, button) {
+  document.querySelectorAll(".cite").forEach((c) => c.setAttribute("aria-pressed", c.dataset.n === String(source.number)));
+  const [title, authors] = PAPERS[source.paper] || [source.paper, ""];
+  const claim = answer.split(/(?<=[.!?\]])\s+(?=[A-Z(])/).filter((s) => new RegExp(`S${source.number}\\b`).test(s))
+    .join(" ").replace(/\[S[^\]]*\]/g, "");
+  const match = closestSentence(source.text, claim);
+  const passage = el("p", { className: "passage" });
+  if (match) {
+    const at = source.text.indexOf(match);
+    passage.append(...withSuperscripts(source.text.slice(0, at)), el("mark", {}, ...withSuperscripts(match)),
+      ...withSuperscripts(source.text.slice(at + match.length)));
+  } else {
+    passage.append(...withSuperscripts(source.text));
+  }
+  $("sheet").replaceChildren(
+    el("header", {}, el("h2", {}, title),
+      el("p", { className: "meta" }, `${authors ? authors + ", " : ""}PDF page ${source.page}`)),
+    passage,
+    el("p", { className: "meta", style: "margin: 20px 0 0" }, match
+      ? "The closest match to the answer is highlighted. Equations and tables can look garbled, because this is the text taken from the PDF."
+      : "Equations and tables can look garbled, because this is the text taken from the PDF."),
+  );
+  $("sheet").scrollTop = 0;
+  const mark = $("sheet").querySelector("mark");
+  if (button && matchMedia("(max-width: 860px)").matches) $("sheet").scrollIntoView();
+  else if (mark && mark.offsetTop + mark.offsetHeight > $("sheet").clientHeight) {
+    $("sheet").scrollTop = mark.offsetTop - $("sheet").clientHeight / 2;  // only scroll when it is out of view
+  }
+}
+
+// ---------- Left side: question and answer ----------
+
+function showAnswer(reply) {
+  if (reply.refused) {
+    $("result").replaceChildren(
+      el("p", { className: "answer" }, reply.answer),
+      el("p", { className: "meta" }, "If you think it should be there, try naming the method or using a term from the paper."));
+    showPaperList();
+    return;
+  }
+  const text = tidy(reply.answer);
+  const byNumber = new Map(reply.sources.map((s) => [s.number, s]));
+  const line = el("p", { className: "answer" });
+  for (const part of text.split(/(\[S\d+(?:\s*,\s*S?\d+)*\])/)) {
+    if (!/^\[S\d/.test(part)) { line.append(...withSuperscripts(part)); continue; }
+    for (const n of part.match(/\d+/g).map(Number)) {
+      const source = byNumber.get(n);
+      if (!source) continue;  // a made-up citation: the API already sends a warning about it
+      const button = el("button", { type: "button", className: "cite", title: `${source.paper}, page ${source.page}` }, `${(PAPERS[source.paper] || [])[2] || source.paper} p. ${source.page}`);
+      button.dataset.n = n;
+      button.onclick = () => showPassage(source, text, button);
+      line.append(button);
+    }
+  }
+  $("result").replaceChildren(line,
+    ...reply.warnings.map((w) => el("p", { className: "note" }, "Check this answer. " + w)),
+    el("p", { className: "meta" }, `Answered in ${reply.seconds.toFixed(1)} seconds`));
+  if (reply.sources.length) showPassage(reply.sources[0], text); else showPaperList();
+}
+
+function showProblem(message) {
+  $("result").replaceChildren(el("p", { className: "note" }, message));
+  showPaperList();
+}
+
+async function ask(question) {
+  if (question.length < 3) return showProblem("Type a question of at least 3 characters.");
+  $("examples").hidden = true;
+  $("ask").disabled = true;
+  $("ask").textContent = "Asking";
+  $("result").replaceChildren(el("p", { className: "meta" }, "Searching the papers and writing an answer. This usually takes a few seconds."));
+  try {
+    const response = await fetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    const data = await response.json();
+    if (response.ok) showAnswer(data);
+    else showProblem(typeof data.detail === "string" ? data.detail : "That question was not accepted. Use 3 to 500 characters.");
+  } catch {
+    showProblem("The server did not answer. Check that it is still running in your terminal, then ask again.");
+  } finally {
+    $("ask").disabled = false;
+    $("ask").textContent = "Ask";
+  }
+}
+
+const box = $("question");
+const fitBox = () => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
+box.addEventListener("input", fitBox);
+box.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!$("ask").disabled) $("form").requestSubmit(); }
+});
+$("form").addEventListener("submit", (event) => { event.preventDefault(); ask(box.value.trim()); });
+$("examples").addEventListener("click", (event) => {
+  if (event.target.tagName !== "BUTTON") return;
+  box.value = event.target.textContent;
+  fitBox();
+  ask(box.value);
+});
+showPaperList();
+</script>
+</body>
+</html>

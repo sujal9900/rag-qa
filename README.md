@@ -15,7 +15,7 @@ and the system says so when the papers don't contain the answer.
 - [x] Stage 6: reranker (tested, not used)
 - [x] Stage 7: answers with citations (local 4B model)
 - [x] Stage 8: API (FastAPI)
-- [ ] Stage 9: web interface
+- [x] Stage 9: web interface
 
 ## Search results
 
@@ -129,7 +129,8 @@ python src/answer.py "What is the main limitation of GHS?"
 python eval/evaluate_answers.py
 ```
 
-To start the web API, then open the test page at http://127.0.0.1:8000/docs:
+To use the web page, start the server and open http://127.0.0.1:8000
+(API test page: http://127.0.0.1:8000/docs):
 
 ```bash
 python -m uvicorn api:app --app-dir src

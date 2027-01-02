@@ -78,6 +78,12 @@ def test_bad_questions_are_rejected(ask, question):
     assert ask(make_answer("unused"), question).status_code == 422
 
 
+def test_web_page_is_served():
+    response = TestClient(app).get("/")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+
+
 def test_llm_switched_off_gives_503(ask):
     error = APIConnectionError(request=httpx.Request("POST", "http://localhost"))
     response = ask(error)

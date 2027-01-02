@@ -1,18 +1,22 @@
-"""Stage 8: the web API. It lets any program ask questions over HTTP.
+"""Stages 8 and 9: the web API, and the web page that uses it.
 
 Start it from the project folder:  python -m uvicorn api:app --app-dir src
-Then open the test page:           http://127.0.0.1:8000/docs
+Then open the web page:            http://127.0.0.1:8000
+Test page for the API:             http://127.0.0.1:8000/docs
 """
 
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from openai import APIConnectionError, APIStatusError
 from pydantic import BaseModel, Field
 
 from answer import MODEL, Answer, QASystem, explain_error, read_citations
 
+WEB_PAGE = Path(__file__).parent.parent / "web" / "index.html"
 REFUSAL_MESSAGE = "The papers don't contain the answer to that question."
 
 
@@ -54,6 +58,11 @@ def get_system(request: Request) -> QASystem:
 
 
 # ---------- Endpoints ----------
+
+@app.get("/", include_in_schema=False)
+def web_page() -> FileResponse:
+    return FileResponse(WEB_PAGE)
+
 
 @app.get("/health")
 def health() -> dict:
