@@ -5,6 +5,7 @@ Run from the project folder:  python eval/check_golden_set.py
 """
 
 import json
+import sys
 from pathlib import Path
 
 import pymupdf
@@ -19,7 +20,8 @@ def normalise(text: str) -> str:
 
 
 def main() -> None:
-    questions = json.loads(GOLDEN_SET.read_text(encoding="utf-8"))
+    test_file = Path(sys.argv[1]) if len(sys.argv) > 1 else GOLDEN_SET
+    questions = json.loads(test_file.read_text(encoding="utf-8"))
     problems = 0
 
     for q in questions:

@@ -2,6 +2,7 @@
 
 Run from the project folder:  python eval/evaluate_answers.py
 Only the trap questions:      python eval/evaluate_answers.py trap
+The fair test (new questions): python eval/evaluate_answers.py fair
 Every answer is saved in index/ so you can read and grade it yourself.
 """
 
@@ -16,6 +17,7 @@ from answer import MODEL, APIConnectionError, NotFoundError, QASystem, explain_e
 from evaluate import GOLDEN_SET, is_correct
 
 KEY_FACTS = Path("eval/key_facts.json")
+FAIR_TEST = Path("eval/fair_test.json")  # never used for tuning
 
 
 def simplify(text: str) -> str:
@@ -42,7 +44,9 @@ def main() -> None:
     questions = json.loads(GOLDEN_SET.read_text(encoding="utf-8"))
     key_facts = json.loads(KEY_FACTS.read_text(encoding="utf-8"))
     only = sys.argv[1] if len(sys.argv) > 1 else ""
-    if only:
+    if only == "fair":
+        questions = json.loads(FAIR_TEST.read_text(encoding="utf-8"))
+    elif only:
         questions = [q for q in questions if q["type"] == only]
 
     system = QASystem()

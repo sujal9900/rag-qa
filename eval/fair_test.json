@@ -1,0 +1,99 @@
+[
+  {
+    "id": "fair-01",
+    "type": "paraphrase",
+    "question": "Suppose you want a computer program to recognize a picture no matter how it is tilted or how big it is. Instead of handling tilts and size changes together in one giant step, why did the researchers split them into separate parallel tracks?",
+    "answer": "Combining the transformations in one network makes the number of stored responses multiply, O(N*M), e.g. 8 rotations x 4 scales = 32 per kernel. Separate streams only add up, O(N+M).",
+    "sources": {
+      "ii_guaranteed_invariances.pdf": [
+        2,
+        6,
+        9
+      ]
+    },
+    "evidence": "multiplicatively"
+  },
+  {
+    "id": "fair-02",
+    "type": "paraphrase",
+    "question": "When summarizing a 3D shape by matching each dot to a list of basic building-block shapes, why did giving every dot a tiny score for far-away matches hurt the results compared to ignoring distant matches?",
+    "answer": "The softmax assignment keeps all the small values, which act like noise; thousands of them add up and distort the histogram. The TLU sets them to zero.",
+    "sources": {
+      "bow_pooling_point_clouds.pdf": [
+        6
+      ]
+    },
+    "evidence": "act like noise"
+  },
+  {
+    "id": "fair-03",
+    "type": "paraphrase",
+    "question": "An older trick for recognizing an object no matter where it sits in a photo is to recenter the picture on the object's balance point. Why does that trick break down with real digital photos?",
+    "answer": "It assumes the image is surrounded by zeros. Real images have borders, so shifts near the edge cut off or wrap around content and the centroid is no longer computed correctly.",
+    "sources": {
+      "ghs_shift_invariant_cnn.pdf": [
+        8
+      ]
+    },
+    "evidence": "wrap-around"
+  },
+  {
+    "id": "fair-04",
+    "type": "number_from_table",
+    "question": "What nearest-neighbour (NN) score did PointNet++ with BoW pooling get on SHREC15?",
+    "answer": "93.36% (82.42% without BoW pooling).",
+    "sources": {
+      "bow_pooling_point_clouds.pdf": [
+        6
+      ]
+    },
+    "evidence": "93.36"
+  },
+  {
+    "id": "fair-05",
+    "type": "number_from_table",
+    "question": "How accurate is GHS on vertically flipped CIFAR-10 images with ResNet-18?",
+    "answer": "49.68% (95.02% on unflipped images).",
+    "sources": {
+      "ghs_shift_invariant_cnn.pdf": [
+        19
+      ]
+    },
+    "evidence": "49.68"
+  },
+  {
+    "id": "fair-06",
+    "type": "multi_document",
+    "question": "Both Polar Harmonic Pooling (PHP) and BoW Pooling replace max pooling in PointNet and PointNet++ to aggregate unordered 3D point cloud features. How do the two methods differ in how they achieve permutation invariance and handle learnable parameters?",
+    "answer": "PHP sorts each feature column, then projects onto fixed harmonic basis functions; it cuts the head from 666,408 to 43,752 parameters. BoW accumulates all points into a histogram over a dictionary of K centers, which does not depend on order; the dictionary is learned with back-propagation plus periodic EM.",
+    "sources": {
+      "php_polar_harmonic_pooling.pdf": [
+        2,
+        5,
+        9
+      ],
+      "bow_pooling_point_clouds.pdf": [
+        2,
+        3,
+        4
+      ]
+    },
+    "evidence": "column-wise sorting"
+  },
+  {
+    "id": "fair-07",
+    "type": "trap",
+    "question": "What is the inference latency (in milliseconds per image) of the fused triple-stream Wide-ResNet architecture on CIFAR-10?",
+    "answer": "NOT IN DOCUMENTS. The II paper says the streams can be fused at inference time but gives no latency.",
+    "sources": {},
+    "evidence": null
+  },
+  {
+    "id": "fair-08",
+    "type": "trap",
+    "question": "What top-1 classification accuracy and shift consistency does ResNet-50 with Gaussian-Hermite Sampling (GHS) achieve on ImageNet?",
+    "answer": "NOT IN DOCUMENTS. GHS is not evaluated on ImageNet; the APS paper is, but only with ResNet-18.",
+    "sources": {},
+    "evidence": null
+  }
+]

@@ -76,6 +76,21 @@ Known weaknesses: picking the wrong table when a page holds several, and
 questions whose answer is in an equation. The prompt was improved once using
 these same questions, so the scores may be slightly optimistic.
 
+### Fair test: new questions, run once
+
+The scores above come from questions used while building the system. These 8
+were written afterwards and run once, with nothing changed for them.
+
+| Type | Result |
+|---|---|
+| Numbers from tables | 2/2 correct |
+| Trap questions | 2/2 refused |
+| Everyday wording, explanations | 0/3 fully correct (1 right with a false detail, 1 vague, 1 refused) |
+| Comparing two papers | 0/1 fully correct (incomplete) |
+
+So the system is reliable for looking up facts, but weak at explanations asked
+in everyday words. The 79% above is too optimistic for that kind of question.
+
 ## Papers used
 
 PDFs are not included in this repository. Download them and place them in
